@@ -1,0 +1,17 @@
+\begin{table*}[!t]
+\centering
+\caption{Cross-Architecture Stress Vulnerability and Exploratory Sobol Sensitivity Across Three Road Object Detector Families.}
+\label{tab:exp3_cross_arch}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccl}
+\toprule
+Detector Architecture & Clean SWPF & Stage-1 HV & FDR (\%) & $\hat{P}_{\text{fail}}$ (\%) & Speed $S_{T}$ (PICR) & Top-2 SWPF Drivers \\
+\midrule
+YOLO11m (CNN) & 0.383 & 3.3135 $\pm$ 0.1343 & 74.2 $\pm$ 7.0 & 2.36 $\pm$ 0.65 & 0.24 & blur\_length (0.40), fog\_beta (0.32) \\
+RT-DETR-L (Transformer) & 0.383 & 3.3425 $\pm$ 0.0215 & 43.5 $\pm$ 8.6 & 0.05 $\pm$ 0.04 & 0.25 & blur\_length (0.55), rain\_density (0.32) \\
+Faster R-CNN (Two-Stage) & 0.316 & 3.2355 $\pm$ 0.2583 & 53.8 $\pm$ 7.1 & 0.61 $\pm$ 0.26 & 0.09 & blur\_length (0.50), fog\_beta (0.39) \\
+\bottomrule
+\end{tabular}
+\\[2pt]{\scriptsize Means $\pm$ SD over three seeds. Search uses 160 evaluations. Risk estimation uses 105 adaptation draws and 195 independent draws from $q_{\rm def}$, weighted by $p_0/q_{\rm def}$.}
+\end{table*}

@@ -1,0 +1,103 @@
+\section{Experimental Evaluation}
+\label{sec:experiments}
+
+\subsection{Experimental Setup and Statistical Protocol}
+We retained 150 KITTI images~\cite{geiger2012kitti} at $640\times192$ resolution (632 vehicle, 61 pedestrian and 29 cyclist boxes). The IDs index the filtered subset. Images 0000--0099 served for search and training, 0100--0114 for checkpoint selection and 0115--0149 for testing. Appendix~\ref{app:extended} details the filters.
+
+Experiments 1--5 used the same three training images (0088, 0072 and 0004) on an RTX 4060 Laptop GPU. We ranked frames with 3--7 objects by the presence of vehicles and vulnerable road users, mean box height and median depth. The primary occlusion targets were a cyclist, a pedestrian and a cyclist, respectively. Varying the seed changes the search on these images. We discuss search and augmentation first, then probability estimation and cross-detector comparisons.
+
+Primary optimization comparisons run 10 independent random seeds per method at $B=180$ evaluations, assessed via exact 3D feasible Hypervolume (HV, reference point $\mathbf{r}=[0.05, 3.50, 0.05]^\top$), IGD$^+$~\cite{ishibuchi2015igdplus} against the pooled non-dominated front, valid failure discovery rate (FDR), feasibility rate, and failure diversity (Div.). FDR is the number of feasible failures divided by all evaluations. Diversity is the mean distance between standardized latent vectors among at most the first 100 failures. For HV and IGD$^+$ separately, we use two-sided paired Wilcoxon signed-rank tests with five-comparison Holm-Bonferroni correction.
+
+\subsection{Search under a fixed budget (Exp 1)}
+Table~\ref{tab:exp1_moea} and Fig.~\ref{fig:exp1_conv} compare PA-SAMIS (\texttt{HD-SA-MOEA}) against five baselines: 16D Sobol random search (\texttt{Sobol-RS}), constrained \texttt{NSGA-II}~\cite{deb2002nsga2}, \texttt{MOEA/D}~\cite{zhang2007moead}, \texttt{RF-BO-DE}$^*$ (a multi-objective adaptation of~\cite{huang2025bayesian} using random-forest tree dispersion, lower confidence bounds, and random Chebyshev scalarization), and \texttt{SE-GP-MOEA} (squared-exponential kernel without $\sqrt{d}$ prior, learned $f_2$, pool size 220).
+
+\IfFileExists{tables/tab1_exp1_moea.tex}{\input{tables/tab1_exp1_moea.tex}}{}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_exp1_convergence.pdf}
+\caption{Search over ten seeds. (a) Lines show mean feasible HV from the first recorded checkpoint at 10 evaluations. Shading gives pointwise 95\% $t$-intervals for the two GP methods. RF-BO-DE$^*$ adapts~\cite{huang2025bayesian}. (b) Final HV of PA-SAMIS minus that of SE-GP-MOEA for each seed.}
+\label{fig:exp1_conv}
+\end{figure*}
+
+At $B=180$, mean feasible HV was 3.3685 for PA-SAMIS and 3.2343 for SE-GP-MOEA, a 4.15\% difference. PA-SAMIS led in nine of ten paired runs (Holm-adjusted $p=0.0273$). At 90 evaluations, mean HV was 3.2453. This comparison concerns evaluation count. The mean time for a full 180-call run was 39.4 seconds for PA-SAMIS and 44.6 seconds for SE-GP-MOEA. The configurations differ in kernel, lengthscale prior, analytical treatment of $f_2$ and candidate pool size (260 versus 220), so the comparison measures their combined effect.
+
+PA-SAMIS also attained lower IGD$^+$ (0.0918 versus 0.1817). Excluding the evaluated seed from the reference front gave 0.0914 versus 0.1754. The high FDR of 71.7\% came with a trade-off. Failure diversity was 4.63 versus 6.97 for SE-GP-MOEA, and feasibility was 86.5\% versus 97.4\% for NSGA-II. The search concentrated on a narrower set of solutions. Figure~\ref{fig:exp1_pareto} in Appendix~\ref{app:extended} shows projections for three seeds.
+
+\subsection{Search constraints and sampling choices (Exp 4)}
+Table~\ref{tab:exp4_ablation} and Fig.~\ref{fig:exp4_ablation} compare configurations across five seeds for Stage 1 ($B=180$, pool size 200 for all variants, common feasibility rule) and Stage 2 ($N_{\text{tot}}=320$, frozen i.i.d.\ evaluation).
+
+\IfFileExists{tables/tab4_exp4_ablation.tex}{\input{tables/tab4_exp4_ablation.tex}}{}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig6_exp4_ablation.pdf}
+\caption{Stage 1 ablation with a common feasibility rule. Circles show the five runs, diamonds mark means and lines span observed ranges. Points are offset vertically to show coincident values. Panels (b) and (c) use all 180 evaluations as the denominator.}
+\label{fig:exp4_ablation}
+\end{figure*}
+
+The most informative contrast is between the full search and the search without constraints. Removing the constraints changed mean feasible HV only from 3.3017 to 3.3394. Yet feasibility fell from 90.1\% to 45.4\%, and valid FDR fell from 74.3\% to 30.6\%. A few feasible points can sustain a large hypervolume while many other evaluations produce unusable scenarios. The two metrics therefore answer different questions about the same run.
+
+The SE-GP variant attained an HV of 3.2332 and an FDR of 68.8\%. The mean-only acquisition variant reached 3.3394 and 76.4\%, respectively. These five runs provide no clear evidence that including objective uncertainty helped at this budget.
+
+In Stage 2, removing the bank also disabled active-coordinate selection. Under that joint change, the raw hit rate fell from 36.8\% to 18.7\% and mean SE rose from 0.0053 to 0.0068. Removing the defensive component eliminated the $1/\alpha_0$ guarantee. The largest observed weight rose from 9.91 to 99.70, even though mean SE fell to 0.0037. A bound on individual weights and the typical uncertainty of a finite run are separate properties.
+
+\subsection{Detector fine-tuning on 35 test frames (Exp 6)}
+The 35 test frames contain 162 retained boxes (152 vehicles, 3 pedestrians and 7 cyclists). Table~\ref{tab:exp6_hardening} and Fig.~\ref{fig:exp6_hardening} report class-agnostic micro F1. With FP16 inference, we process traffic detections scoring at least 0.20 in decreasing confidence order. A prediction counts as a match when its highest-IoU retained box is free and IoU is at least 0.50. All other predictions count as false positives. We pool counts before computing F1.
+
+We draw 10,000 paired bootstrap samples of 35 frames, keeping each frame and all its perturbations together. We report the 2.5th and 97.5th percentiles of the paired differences, conditional on the trained checkpoints.
+
+\IfFileExists{tables/tab5_exp6_hardening.tex}{\input{tables/tab5_exp6_hardening.tex}}{}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig8_exp6_hardening.pdf}
+\caption{Detector evaluation. (a) Class-agnostic F1 and (b) guided minus random F1 with paired 95\% bootstrap intervals on the same 35 frames. (c) Estimated failure probability on test frames 0126, 0120 and 0119. Bars show three-run means with approximate 95\% intervals ($\pm1.96$ pooled SE).}
+\label{fig:exp6_hardening}
+\end{figure*}
+
+Clean F1 was 78.85\% for guided augmentation and 78.79\% for random augmentation. The difference was 0.06 percentage points (pp), with a 95\% interval of $[-3.85,3.96]$ pp. Under the replay scoring rule, guided augmentation yielded five more true positives and twelve fewer false positives. This raised F1 from 50.19\% to 55.38\% ($+5.20$ pp, 95\% interval $[0.67,10.07]$ pp) and reduced mean SWPF from 0.665 to 0.626.
+
+In replay, 25 of 35 draws reused a center sampled during guided training. For a second test, each round drew 35 centers without replacement from a pool of 74 unused centers. Three rounds on the same 35 images covered 67 distinct centers in 105 draws. We added Gaussian jitter of $0.35\,\bm{\sigma}_0$ per axis. Pooling counts across rounds gave 47.54\% versus 42.61\% F1 ($+4.94$ pp, 95\% interval $[2.29,7.85]$ pp). All centers belong to the original perturbation family. We computed differences before rounding.
+
+We applied the same frame ranking to select test images 0126, 0120 and 0119 for probability estimation. Each of three runs used 90 adaptation and 250 frozen evaluations. Estimated failure probability was 21.53\% for the pretrained detector, 26.78\% after single-axis augmentation, 17.62\% after random augmentation and 12.44\% after guided augmentation. The last estimate is 42.2\% lower relative to the pretrained detector and 29.4\% lower relative to random augmentation. The latter difference is 5.17 pp. These descriptive comparisons are conditional on the three images, assumed prior and chosen thresholds.
+
+\subsection{Estimating failure probability (Exp 2)}
+In Experiment 2 we return to frames 0088, 0072 and 0004. Table~\ref{tab:exp2_risk} and Fig.~\ref{fig:exp2_risk} compare ten seeds per method. Crude Monte Carlo (MC) uses 320 prior draws per run. Each adaptive method spends 120 evaluations on fitting and 200 on frozen estimation. The proposed approach also reuses the bank built from 1,800 search evaluations. An independent MC reference yielded 42 events in 2,500 draws (1.68\%, approximate 95\% interval 1.18--2.18\%).
+
+\IfFileExists{tables/tab2_exp2_risk.tex}{\input{tables/tab2_exp2_risk.tex}}{}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_exp2_risk_estimation.pdf}
+\caption{Sampling on the three search frames. (a) Circles show ten estimates per method and diamonds their means. The dashed line and shading mark the independent MC estimate and its approximate 95\% interval. (b) Ratio of median estimated variances relative to crude MC. (c) Median effective sample size for failure contributions.}
+\label{fig:exp2_risk}
+\end{figure*}
+
+For draw $i$, write $Z_i=\mathbb I_{\mathcal F}(\mathbf y_i)W_i$. We report the raw fraction of draws satisfying the failure rule and the effective sample size of the weighted failures,
+\[
+\mathrm{ESS}_{\rm fail}=\frac{(\sum_i Z_i)^2}{\sum_i Z_i^2}.
+\]
+A large hit count can yield a small effective sample size if a few draws dominate the sum. The single- and multi-Gaussian baselines use $\alpha_0=0.05$ and no anchor bank. PA-MM-CE-AIS uses $\alpha_0=0.10$, four fitted components and the bank. The comparison measures these configuration changes together.
+
+All four means fall within the reference interval. Drawing from the fitted mixture increased the raw hit rate from 1.5\% to 36.5\% and median failure effective sample size from 4.0 to 19.7. The largest observed weight was 9.99, consistent with the theoretical bound of 10 for $\alpha_0=0.10$. Median SE fell from 0.0062 to 0.0038. The ratio $R=\operatorname{median}(\widehat{\rm SE}_{\rm MC}^{\,2})/\operatorname{median}(\widehat{\rm SE}_{\rm method}^{\,2})$ was 2.69. This compares within-run variance estimates. Across ten seeds, the observed standard deviation of the point estimates was 0.69 pp for PA-MM-CE-AIS and 0.57 pp for crude MC. The mixture baseline had the smallest observed spread (0.46 pp).
+
+Seed 484 illustrates the difference between typical and occasional behavior. Its running estimate rose from 0.93\% at 125 frozen draws to 4.29\% at 150 draws and finished at 3.62\% with a failure effective sample size of 2.37. The maximum weight of 9.90 was recorded over all draws. The sum of weights on failures was only $200\times0.03621=7.24$, so the maximum belonged to a nonfailure. The logs do not identify the mixture component responsible for the jump.
+
+In the five-run sweep in Fig.~\ref{fig:exp5_scaling}a--b, increasing $\alpha_0$ from 0.05 to 0.20 and 0.35 lowered the theoretical cap from 20 to 5 and 2.86. Mean run maxima were 17.77, 4.98 and 2.85. Mean SE was 0.00649, 0.00414 and 0.00353.
+
+\subsection{Cross-detector comparison and sensitivity (Exp 3)}
+Table~\ref{tab:exp3_cross_arch} and Fig.~\ref{fig:exp3_sobol} compare three heterogeneous detector paradigms—YOLO11m (anchor-free CNN), RT-DETR-L (vision transformer), and Faster R-CNN FPNv2 (two-stage CNN)—across Stage-1 search (3 seeds, $B=160$), Stage-2 probability estimation (3 seeds, 300 evals), and exploratory Saltelli Sobol global sensitivity analysis~\cite{saltelli2010variance} ($N_{\text{base}}=24$, 432 evaluations per model over the independent uniform normalized search cube).
+
+\IfFileExists{tables/tab3_exp3_cross_arch.tex}{\input{tables/tab3_exp3_cross_arch.tex}}{}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_exp3_cross_arch_sobol.pdf}
+\caption{Sobol total-effect indices for (a) perception loss and (b) the braking-risk proxy. Both panels use the same color scale and 432 evaluations per detector. Bold rows highlight motion blur and ego speed. Values are rounded to two decimal places.}
+\label{fig:exp3_sobol}
+\end{figure*}
+
+The search used a candidate pool of 240. For probability estimation, YOLO11m used the 200-center bank. For each other detector we used 12 perturbations around a critical vector from that detector and the first 24 bank centers. On these three frames the mean estimates were 2.36\% for YOLO11m, 0.61\% for Faster R-CNN and 0.05\% for RT-DETR-L. Model training, architecture and proposal initialization differ. For RT-DETR-L the failure effective sample size ranged from 3.55 to 4.43. The limited number of effective observations and the three-run design make a general ranking uncertain.
+
+The Sobol indices describe a separate experiment with independent uniform inputs. Motion blur had a total effect of 0.40--0.55 on SWPF. With $N_{\rm base}=24$, uncertainty was considerable (for example, $0.40\pm0.31$ for YOLO11m). The more interpretable contrast is the role of speed in the perception and braking models (Fig.~\ref{fig:exp3_sobol}).

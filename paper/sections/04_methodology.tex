@@ -1,0 +1,82 @@
+\section{PA-SAMIS methodology}
+\label{sec:method}
+
+\subsection{Stage 1. Surrogate-assisted search (HD-SA-MOEA)}
+The optimizer has a budget of $B=180$ scenario evaluations. Each evaluation runs the detector on the same three images. To reduce the number of calls spent scoring candidates, we combine Gaussian process (GP) regression~\cite{rasmussen2006gpml}, dimension-dependent lengthscales~\cite{hvarfner2024vanilla} and an analytical objective. Algorithm~\ref{alg:stage1} summarizes the search.
+
+\begin{enumerate}
+  \item \emph{Gray-box composite Mat\'ern-5/2 ARD surrogates}: Starting from $N_0=28$ Sobol designs, we fit independent anisotropic Mat\'ern-5/2 ARD Gaussian processes~\cite{rasmussen2006gpml} only to the expensive black-box perception and braking objectives ($f_1 = -s$, $f_3 = -r$) and to the total SOTIF constraint violation $\text{CV}(\mathbf{u}) = \max(0, g_1) + \max(0, g_2)$. Each lengthscale carries the $\sqrt{d}$-scaled log-normal prior from Proposition~\ref{prop:matern}, optimized via L-BFGS-B using exact BLAS-vectorized analytical log-marginal-likelihood gradients at initialization, the next batch and every third batch thereafter (zero-based indices $0,1,3,6,\ldots$). We update the posterior with all observations at every batch. The log-lengthscale penalty uses mean $\log(0.75)+\tfrac12\log d$ and variance $3$. Because the prior departure objective $f_2(\mathbf{y}) = f_{\text{nll}}(\mathbf{y})$ is known in closed form, \texttt{HD-SA-MOEA} evaluates $f_2$ analytically with zero predictive variance ($\sigma_2 \equiv 0$), eliminating surrogate error on the likelihood axis.
+  \item \emph{Four-component hybrid candidate pool}: At each iteration, we generate $N_{\text{pool}}=260$ candidates combining: (i) $40\%$ simulated binary crossover (SBX, $\eta_c=12$) and polynomial mutation ($\eta_m=16$) offspring from Deb's constrained non-dominated elites~\cite{deb2002nsga2}; (ii) $30\%$ local Gaussian trust-region perturbations around Pareto elites with linearly decaying radius $\sigma_{\text{tr}} = 0.14(1 - 0.55\,\text{progress})$; (iii) $18\%$ prior-center-biased samples ($\mathcal{N}(0.5, 0.18^2)$ in $\mathbf{u}$-space) near the center of the search box; and (iv) $12\%$ global uniform samples for global exploration.
+  \item \emph{Pre-screened composite c-EHVI with feasibility floor}: The constraint GP yields a feasibility score with a small numerical tolerance and floor,
+  \begin{equation}
+    \text{PoF}(\mathbf{u}) = \max\!\left(0.05,\; \Phi\!\left(\frac{0.02 - \hat{\mu}_{\text{cv}}(\mathbf{u})}{\max(\hat{\sigma}_{\text{cv}}(\mathbf{u}),10^{-4})}\right)\right).
+    \label{eq:pof}
+  \end{equation}
+  If observed violations have negligible variation, we set PoF to one. We rank candidates by a proxy $H$ that multiplies PoF by the product of the three positive gaps from the reference point $\mathbf r=[0.05,3.50,0.05]^\top$ to the lower confidence bounds $\hat\mu_j-1.5\hat\sigma_j$. Negative gaps are clipped to zero before adding $10^{-4}$ to each gap. For the best 24 candidates, 16 shared posterior draws estimate the mean hypervolume improvement~\cite{daulton2020differentiable}. We score these points by this estimate times PoF plus $10^{-5}H$. Other candidates retain score $10^{-4}H$.
+  \item \emph{Batch selection with spatial repulsion}: To select $q=4$ points per batch without redundant clustering, we pick candidates greedily and multiply remaining scores by $1 - \exp(-\|\mathbf{u}-\mathbf{u}_{\text{pick}}\|_2^2 / 0.18^2)$.
+\end{enumerate}
+
+\begin{algorithm}[!t]
+\caption{PA-SAMIS Stage 1: HD-SA-MOEA}
+\label{alg:stage1}
+\footnotesize
+\KwIn{Prior $p_0$, budget $B=180$, init $N_0=28$, batch $q=4$, pool $N_{\text{pool}}=260$, reference point $\mathbf{r}$.}
+\KwOut{Feasible Pareto front $\mathcal{P}_1$ and valid failure archive $\mathcal{A}_{\mathcal{F}}$.}
+Generate $N_0$ Sobol samples $\{\mathbf{u}_i\}_{i=1}^{N_0} \subset [0,1]^d$; evaluate $\mathcal{D} \leftarrow \{(\mathbf{u}_i, \mathbf{F}_i, \text{CV}_i)\}$\;
+\While{$|\mathcal{D}| < B$}{
+  Fit/update Mat\'ern-5/2 ARD GPs on black-box $(-s, -r)$ with $\sqrt{d}$ lengthscale prior; evaluate $f_2(\mathbf{y})$ analytically ($\sigma_2 \equiv 0$)\;
+  Fit/update constraint GP on $\text{CV}$ to compute $\text{PoF}(\mathbf{u})$ via~\eqref{eq:pof} (tolerance $0.02$, floor $0.05$)\;
+  Build pool $\mathcal{U}_{\text{pool}}$: 40\% SBX/Poly elites + 30\% shrinking trust-region + 18\% prior-center + 12\% global\;
+  Rank by the feasibility-weighted proxy. Refine the best 24 scores with 16 posterior draws and keep the scaled proxy score for the other points\;
+  Select batch $\{\mathbf{u}^{(1)}, \dots, \mathbf{u}^{(q)}\}$ greedily with Gaussian spatial repulsion ($\ell_{\text{rep}}=0.18$); evaluate and append to $\mathcal{D}$\;
+}
+Return feasible Pareto set $\mathcal{P}_1$ and failure archive $\mathcal{A}_{\mathcal{F}} = \{\mathbf{y}_i : \mathbb{I}_{\mathcal{F}}(\mathbf{y}_i)=1\}$\;
+\end{algorithm}
+
+\subsection{Stage 2. Importance sampling from failure clusters}
+Pooling the first 60 valid failures from each of the 10 Stage-1 runs yields 600 failure vectors, which K-Means compresses into a shared bank $\mathcal{C}$ of 200 cluster centers (note that cluster centroids are continuous averages in $\mathbf{y}$-space and are not individually re-thresholded). Stage 2 (\texttt{PA-MM-CE-AIS}, Algorithm~\ref{alg:stage2}) converts this bank into an importance sampler for $P_{\text{fail}}$ in~\eqref{eq:pfail} with a deterministic bound on its weights.
+
+We whiten the centers using $\mathbf{z}=\mathbf{L}_0^{-1}(\mathbf{y}-\bm{\mu}_0)$, where $\bm{\Sigma}_0=\mathbf L_0\mathbf L_0^\top$. For the 200-center bank, we retain the 80 smallest norms and select the six coordinates with the largest $|\bar z_j|$. We set the remaining ten coordinate means and variances to zero and one, respectively. Each inactive coordinate then has the same density under every component and the prior. We fit $M=4$ clusters on the active coordinates. Within each cluster we blend its smallest-norm member and its centroid with weights 0.55 and 0.45, capping the norm at 2.4. Initial active variances are 1.10. Transforming back to the original latent coordinates gives the defensive proposal~\cite{owen2000safe}
+\begin{equation}
+  q_{\text{def}}(\mathbf{y}; \bm{\theta}) = \alpha_0\, p_0(\mathbf{y}) + (1-\alpha_0)\sum_{m=1}^{M} w_m\, \mathcal{N}(\mathbf{y} \mid \bm{\mu}_m, \bm{\Sigma}_m),
+  \label{eq:def_proposal}
+\end{equation}
+with $\alpha_0\in(0,1)$. During adaptation we allocate integer counts to components and use a damped weighted EM update~\cite{rubinstein2004crossentropy,papaioannou2019improved}. The update uses weight 0.55 for the new parameters and clips the proposed active variances in whitened coordinates to $[1.05,1.50]$. After adaptation we freeze the proposal. Only fresh, independent draws from this mixture enter the final estimate. Each draw has weight $W=p_0/q_{\rm def}$. This separates proposal fitting from estimation, even when the adaptation step uses a proxy severity score.
+
+\begin{algorithm}[!t]
+\caption{PA-SAMIS Stage 2: PA-MM-CE-AIS}
+\label{alg:stage2}
+\footnotesize
+\KwIn{Failure cluster bank $\mathcal{C}$, modes $M$, defensive weight $\alpha_0$, adapt rounds $T \times N_r$, frozen i.i.d.\ budget $N_{\text{eval}}$.}
+\KwOut{Unbiased $\hat{P}_{\text{fail}}^{\text{IS}}$, estimated SE, approximate 95\% CI, $\text{ESS}_{\text{fail}}$, $W_{\max}$.}
+Whiten $\mathcal{C}$ via $\mathbf{L}_0^{-1}$; filter top-40\% highest-likelihood vectors; identify Top-6 active subspace mask $\mathcal{M}_6$\;
+Cluster into $M$ modes. Blend the minimum-norm point and centroid in each cluster (0.55, 0.45), cap the norm at 2.4 and set $\tilde{\bm{\Sigma}}_m^{(0)} = \text{diag}(\mathbb{I}_{\mathcal{M}_6}\cdot 1.10 + \mathbb{I}_{\neg\mathcal{M}_6}\cdot 1.0)$\;
+\For{$t = 1, \dots, T$}{
+  Draw $N_r$ adaptation points by rounded component allocation and compute nominal weights $W_i=p_0(\mathbf y_i)/q_{\rm def}(\mathbf y_i)$\;
+  Keep all failures. If sparse, also keep the top severity scores up to the larger of 6 and the rounded quarter-batch size. Apply the damped and projected EM update based on Theorem~\ref{thm:ce_em}\;
+}
+\textbf{Freeze} $\bm{\theta}^* \leftarrow \bm{\theta}^{(T)}$; draw i.i.d.\ $\{\mathbf{y}_i\}_{i=1}^{N_{\text{eval}}} \stackrel{\text{i.i.d.}}{\sim} q_{\text{def}}(\cdot;\bm{\theta}^*)$\;
+Return $\hat{P}_{\text{fail}}^{\text{IS}} = \frac{1}{N_{\text{eval}}}\sum_{i=1}^{N_{\text{eval}}} \mathbb{I}_{\mathcal{F}}(\mathbf{y}_i) W(\mathbf{y}_i)$ with estimated variance $\widehat{\mathrm{Var}}(\mathbb{I}_{\mathcal{F}} W)/N_{\text{eval}}$\;
+\end{algorithm}
+
+\subsection{Statistical Guarantees and Computational Complexity}
+\begin{theorem}[Uniform Weight Bound, Strict Unbiasedness, and Orthogonal Variance Cancellation]
+\label{thm:unbiased}
+Under Algorithm~\ref{alg:stage2} with defensive weight $\alpha_0 \in (0,1)$, frozen parameters $\bm{\theta}^*$, and i.i.d.\ draws $\{\mathbf{y}_i\}_{i=1}^{N_{\text{eval}}} \sim q_{\text{def}}(\cdot;\bm{\theta}^*)$:
+\begin{enumerate}
+  \item[(i)] $0 < W(\mathbf{y}) \le \alpha_0^{-1}$ holds deterministically for all $\mathbf{y}\in\mathbb{R}^d$;
+  \item[(ii)] $\hat{P}_{\text{fail}}^{\text{IS}}$ is unbiased ($\mathbb{E}[\hat{P}_{\text{fail}}^{\text{IS}}] = P_{\text{fail}}$) with finite variance $\mathrm{Var}(\hat{P}_{\text{fail}}^{\text{IS}}) \le \frac{1}{N_{\text{eval}}}(\alpha_0^{-1} P_{\text{fail}} - P_{\text{fail}}^2)$ and consistent sample-variance estimator;
+  \item[(iii)] Under the whitened prior-covariance floor $\tilde{\bm{\Sigma}}_m \succeq \mathbf{I}_d$, the quadratic term $-\frac{1}{2}\mathbf{z}^\top(\mathbf{I}_d - \tilde{\bm{\Sigma}}_m^{-1})\mathbf{z}$ in $\ln(p_0(\mathbf{z})/\mathcal{N}(\mathbf{z}\mid \tilde{\bm{\mu}}_m, \tilde{\bm{\Sigma}}_m))$ is non-positive everywhere, and fixing $\tilde{\mu}_{m,j}=0, \tilde{\sigma}_{m,j}^2=1$ on orthogonal coordinates eliminates their tail weight inflation identically.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Weighted EM objective and variance identity]
+\label{thm:ce_em}
+For $P_{\rm fail}>0$, minimizing $D_{\mathrm{KL}}(q^* \,\|\, q_{\text{gmm}}(\cdot;\bm{\theta}))$ toward the zero-variance ideal density $q^*(\mathbf{y}) = \mathbb{I}_{\mathcal{F}}(\mathbf{y}) p_0(\mathbf{y}) / P_{\text{fail}}$ is equivalent to maximizing $\mathbb{E}_{q_{\text{def}}^{(t-1)}}[\mathbb{I}_{\mathcal{F}}(\mathbf{y}) W(\mathbf{y}) \log q_{\text{gmm}}(\mathbf{y};\bm{\theta})]$, whose Jensen variational lower bound yields closed-form EM updates weighted by $r_{im} \propto W_i \gamma_{im}$. The exact importance-sampling variance satisfies $\mathrm{Var}(\hat{P}_{\text{fail}}^{\text{IS}}) = \frac{P_{\text{fail}}^2}{N_{\text{eval}}}\chi^2(q^*\|q_{\text{def}})$ with $D_{\mathrm{KL}}(q^*\|q_{\text{def}}) \le \ln(1+\chi^2(q^*\|q_{\text{def}}))$.
+\end{theorem}
+\noindent The population identity motivates the update. Damping, clipping and the use of high-severity nonfailures in sparse batches make the implemented adaptation heuristic. The weight bound controls extreme ratios without ensuring lower standard error on every run.
+
+\emph{Computational cost.} With $n\le180$ observed points, a dense GP factorization costs $\mathcal O(n^3)$. The proposed configuration fits at most three GPs. End-to-end times in Table~\ref{tab:exp1_moea} include simulation, detection, model fitting and candidate selection.
+
+\subsection{Stage 3. Detector fine-tuning}
+We generate one clean and two perturbed images from each of 100 training frames for a total of 300 images per regime. Random augmentation samples $\mathbf u$ uniformly on the search cube. Single-axis augmentation fixes all other latent coordinates at their prior means and sets one of axes $1,3,5,8,9,10,13$ to $0.35$, $0.60$ or $0.85$ in normalized coordinates. Guided augmentation samples centers from $\mathcal C$ and adds Gaussian jitter with coordinate-wise standard deviations $0.28\,\bm{\sigma}_0$. We fine-tune YOLO11m once per regime (seed 42) for eight epochs with batches of eight, the first ten layers frozen and mosaic, mixup and HSV augmentation disabled. The training configuration sets the initial learning-rate argument to $6\times10^{-4}$ and uses automatic optimizer selection. We select checkpoints using frames 0100--0114 and reserve frames 0115--0149 for testing.

@@ -1,0 +1,18 @@
+\begin{table*}[!t]
+\centering
+\caption{Failure Probability Estimates (Frozen i.i.d.\ Evaluation, $N_{\text{tot}}=320$, 10 Seeds; Independent CMC Reference $P_{\text{fail}}^{\text{ref}}=1.68\%\pm0.50\%$ at $N_{\text{ref}}=2500$).}
+\label{tab:exp2_risk}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccccc}
+\toprule
+Estimator & $\hat{P}_{\text{fail}}$ (\%) & Med.\ SE $\downarrow$ & Mean SE $\downarrow$ & Ratio $R$ $\uparrow$ & Med.\ ESS$_{\text{fail}}$ $\uparrow$ & Hit Rate & $W_{\max}$ \\
+\midrule
+Crude MC & 1.47 $\pm$ 0.57 & 0.0062 & 0.0066 & 1.00$\times$ & 4.0 & 1.5\% & 1.00 \\
+Single-Gaussian CE-IS & 1.71 $\pm$ 0.63 & 0.0046 & 0.0055 & 1.85$\times$ & 10.9 & 19.6\% & 18.93 \\
+Vanilla MM-CE-IS & 1.67 $\pm$ 0.46 & 0.0049 & \textbf{0.0053} & 1.63$\times$ & 9.8 & 17.6\% & 18.91 \\
+\textbf{PA-MM-CE-AIS (Ours)} & 1.88 $\pm$ 0.69 & \textbf{0.0038} & 0.0061 & \textbf{2.69$\times$} & \textbf{19.7} & \textbf{36.5\%} & 9.99 \\
+\bottomrule
+\end{tabular}
+\\[2pt]{\scriptsize Entries show mean $\pm$ SD across seeds. Each adaptive run uses 120 adaptation draws and 200 independent draws from its frozen proposal. $R$ divides the median estimated variance of crude MC by that of each method. The shared bank required 1,800 search calls.}
+\end{table*}

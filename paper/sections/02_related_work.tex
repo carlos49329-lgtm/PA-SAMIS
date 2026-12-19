@@ -1,0 +1,35 @@
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Safety-Critical Scenario Generation and Traffic Optimization}
+In mixed traffic, Qi~\emph{et~al.}~\cite{qi2021mixed} optimize gaps and the order of lane changes for vehicles with competing requests. Safety testing examines which traffic conditions expose weaknesses in a controller~\cite{corso2021survey}. Zhao~\emph{et~al.}~\cite{zhao2023genetic} encode traffic scenarios as chromosomes, while Huang~\emph{et~al.}~\cite{huang2025bayesian} use random forests and differential evolution to select costly simulations. Feng~\emph{et~al.}~\cite{feng2021intelligent,feng2023dense} concentrate testing on critical interactions through adversarial sampling and dense reinforcement learning.
+
+ChatScene uses language models and RealGen retrieves examples to generate traffic scenarios~\cite{zhang2024chatscene,ding2024realgen}. NeuroNCAP uses neural radiance fields for closed-loop simulation~\cite{ljungbergh2024neuroncap}. Other simulators use 3D Gaussian splatting~\cite{kheradmand20243dgs} to reconstruct dynamic streets~\cite{yan2024street} and render camera and lidar views~\cite{hess2025splatad}. Table~\ref{tab:lit_comp} compares the questions these approaches address.
+
+\subsection{Perception Robustness and Error Modeling}
+Robo3D~\cite{kong2023robo3d} and RoboBEV~\cite{xie2025robobev} measure how lidar and camera models respond to increasingly severe corruptions. Synthetic fog~\cite{sakaridis2018semantic} isolates the effect of reduced visibility. Other studies optimize lidar placement~\cite{li2024place3d} or use a learned perception error model to test planners~\cite{hanselmann2025emperror}. A detector that tolerates moderate fog or glare separately may still miss a partly occluded object when both occur. We search for such combinations and measure their effect on localization and a braking proxy.
+
+\subsection{From Evolutionary Search to Risk Estimation}
+NSGA-II~\cite{deb2002nsga2} ranks candidates by dominance and crowding. MOEA/D~\cite{zhang2007moead} decomposes the problem into scalar subproblems. Both use evaluated objectives to update a population. Each evaluation here runs a detector on three frames. We use Gaussian process (GP) predictions~\cite{rasmussen2006gpml} to estimate expected hypervolume improvement~\cite{daulton2020differentiable} before committing to an evaluation. We evaluate the resulting fronts using hypervolume and IGD$^+$~\cite{ishibuchi2015igdplus}.
+
+Hvarfner~\emph{et~al.}~\cite{hvarfner2024vanilla} scale the lengthscale prior with dimension. The course reading by Xu~\emph{et~al.}~\cite{xu2025standardgp} examines how initialization affects kernel gradients. These results motivate our GP comparison and Proposition~\ref{prop:matern}.
+
+To estimate failure probability after search, we draw on a second course topic, importance sampling. Cross-entropy updates~\cite{rubinstein2004crossentropy} fit a mixture to several failure modes~\cite{papaioannou2019improved}. A defensive component bounds the weights~\cite{owen2000safe}. We initialize the proposal from search results and estimate probability with fresh samples. A separate Sobol analysis~\cite{saltelli2010variance} examines which inputs affect each response.
+
+\begin{table}[!t]
+\centering
+\caption{How the experimental questions differ across testing approaches.}
+\label{tab:lit_comp}
+\footnotesize
+\begin{tabular}{@{}p{.43\columnwidth}p{.50\columnwidth}@{}}
+\toprule
+Approach & Main experimental question \\
+\midrule
+Scenario search~\cite{zhao2023genetic,huang2025bayesian} & Which traffic conditions expose adverse behavior? \\
+Adversarial testing~\cite{feng2021intelligent,feng2023dense} & Can rare events be sampled efficiently? \\
+Corruption suites~\cite{kong2023robo3d,xie2025robobev} & How does perception degrade as corruptions intensify? \\
+Neural simulation~\cite{ljungbergh2024neuroncap,hess2025splatad} & Can sensor views be synthesized for driving tests? \\
+PA-SAMIS & Which feasible perturbations are useful for detector training? \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,22 @@
+\begin{table*}[!t]
+\centering
+\caption{Component Ablation Study for Stage 1 ($B=180$) and Stage 2 ($N_{\text{tot}}=320$, Frozen i.i.d.) Across 5 Seeds.}
+\label{tab:exp4_ablation}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+Configuration & Stage & Feasible HV $\uparrow$ & Valid FDR / Hit (\%) & Feas. (\%) & IS Mean SE $\downarrow$ & $W_{\max}$ \\
+\midrule
+\textbf{PA-SAMIS (Full)} & Stage 1 & 3.3017 $\pm$ 0.0942 & 74.3 $\pm$ 6.7 & 90.1 $\pm$ 5.5 & --- & --- \\
+SE-GP, learned $f_2$ & Stage 1 & 3.2332 $\pm$ 0.0332 & 68.8 $\pm$ 3.6 & 85.6 $\pm$ 2.4 & --- & --- \\
+Mean-only objectives & Stage 1 & \textbf{3.3394 $\pm$ 0.1116} & \textbf{76.4 $\pm$ 3.1} & \textbf{92.2 $\pm$ 2.6} & --- & --- \\
+No search constraints & Stage 1 & 3.3394 $\pm$ 0.0446 & 30.6 $\pm$ 20.3 & 45.4 $\pm$ 20.3 & --- & --- \\
+\midrule
+\textbf{PA-MM-CE-AIS (Full)} & Stage 2 & --- & 36.8 $\pm$ 2.9 & --- & 0.0053 $\pm$ 0.0029 & 9.91 \\
+No bank, all axes & Stage 2 & --- & 18.7 $\pm$ 3.4 & --- & 0.0068 $\pm$ 0.0041 & \textbf{9.73} \\
+w/o Defensive Mixture & Stage 2 & --- & \textbf{39.7 $\pm$ 2.5} & --- & \textbf{0.0037 $\pm$ 0.0020} & 99.70 \\
+\bottomrule
+\end{tabular}
+\\[2pt]{\scriptsize The same visibility and occlusion thresholds apply to all search results. Removing the bank also disables subspace selection. Values following $\pm$ denote SD across seeds.}
+\end{table*}

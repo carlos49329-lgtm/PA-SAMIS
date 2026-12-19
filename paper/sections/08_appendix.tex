@@ -1,0 +1,96 @@
+\section{Detailed Theoretical Proofs}
+\label{app:proofs}
+
+\subsection{Proof of Theorem~\ref{thm:existence}}
+\begin{proof}
+Let $\Omega$ be nonempty and compact and let all three surrogate objectives be continuous. For any $\mathbf w\in\mathbb R^3_{++}$ the continuous scalarization $\mathbf w^\top\widetilde{\mathbf F}$ attains a minimum at some $\mathbf y^*\in\Omega$. If any point dominated $\mathbf y^*$, it would be at least as good in every objective and strictly better in at least one. Since each weight is positive, that point would have a smaller weighted sum, a contradiction.
+\end{proof}
+
+The existence result concerns the continuous surrogate only. The implemented renderer rounds pixel locations and applies masks. Detection thresholds, suppression and matching add further sources of discontinuity. Smoothing matching alone does not imply continuity of the complete pipeline.
+
+\subsection{Proof of Proposition~\ref{prop:matern}}
+\begin{proof}
+For independent uniform coordinates $u_k, u_k' \sim \text{Uniform}(0,1)$, $\mathbb{E}[(u_k-u_k')^2] = 1/6$ and $\mathrm{Var}((u_k-u_k')^2) = 7/180$, giving $\mathbb{E}[\|\mathbf{u}-\mathbf{u}'\|_2^2] = d/6$. With unscaled lengthscales $\ell_k = \Theta(1)$, $r^2 = \sum_{k=1}^d (u_k-u_k')^2/\ell_k^2 = \Theta_p(d)$, so the SE kernel $k_{\text{SE}}(r) = \exp(-r^2/2)$ and its derivative $\partial k_{\text{SE}}/\partial \log\ell_k = r_k^2 \exp(-r^2/2)$ vanish exponentially with high probability. Indeed, if $0<a\le\ell_k\le b$, the law of large numbers gives $r^2\ge d/(12b^2)$ with probability tending to one, while $r_k^2=(u_k-u'_k)^2/\ell_k^2\le1/a^2$.
+
+Write $\ell_k=\sqrt d\,\tilde\ell_k$ for i.i.d.\ log-normal factors independent of the designs. The law of large numbers yields
+\begin{equation}
+ r^2=\frac1d\sum_{k=1}^d\frac{(u_k-u'_k)^2}{\tilde\ell_k^2}
+ \xrightarrow{p}\frac16\,\mathbb E[\tilde\ell_1^{-2}] \in (0,\infty).
+\end{equation}
+Differentiating $k_{5/2}(r) = (1 + \sqrt{5}r + \frac{5}{3}r^2)e^{-\sqrt{5}r}$ yields
+\begin{equation}
+  \frac{\partial k_{5/2}(r)}{\partial \log\ell_k} = \frac{5}{3}(1 + \sqrt{5}r)e^{-\sqrt{5}r}\cdot \frac{(u_k-u_k')^2}{\ell_k^2} = \Theta_p\!\left(\frac{1}{d}\right),
+\end{equation}
+for a fixed coordinate, since the prefactor converges to a positive constant and $(u_k-u_k')^2/\tilde\ell_k^2$ has a distribution independent of dimension and is positive and finite almost surely. This comparison describes a kernel derivative under the prior. It does not imply a bound on the fitted marginal-likelihood gradient.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:unbiased}}
+\begin{proof}
+\emph{(i) Deterministic weight bound}: Since $w_m^* \ge 0$ and $\mathcal{N}(\cdot) > 0$, we have $q_{\text{def}}(\mathbf{y};\bm{\theta}^*) > \alpha_0 p_0(\mathbf{y}) > 0$ on $\mathbb{R}^d$, immediately giving $0 < W(\mathbf{y}) = p_0(\mathbf{y})/q_{\text{def}}(\mathbf{y}) < \alpha_0^{-1}$.
+
+\emph{(ii) Exact unbiasedness and finite variance}: Because $\bm{\theta}^*$ is frozen prior to evaluation and $\{\mathbf{y}_i\}_{i=1}^{N_{\text{eval}}}$ are drawn strictly i.i.d.\ from $q_{\text{def}}(\cdot;\bm{\theta}^*)$ with $\mathrm{supp}(q_{\text{def}}) = \mathrm{supp}(p_0) = \mathbb{R}^d$,
+\begin{equation}
+  \mathbb{E}_{q_{\text{def}}}\big[\hat{P}_{\text{fail}}^{\text{IS}}\big] = \int_{\mathbb{R}^d} \mathbb{I}_{\mathcal{F}}(\mathbf{y}) \frac{p_0(\mathbf{y})}{q_{\text{def}}(\mathbf{y})} q_{\text{def}}(\mathbf{y})\,d\mathbf{y} = P_{\text{fail}}.
+\end{equation}
+Using $\mathbb{I}_{\mathcal{F}}^2 = \mathbb{I}_{\mathcal{F}}$ and $W(\mathbf{y}) \le \alpha_0^{-1}$,
+\begin{equation}
+  \mathrm{Var}_{q_{\text{def}}}(\mathbb{I}_{\mathcal{F}} W) = \mathbb{E}_{p_0}[\mathbb{I}_{\mathcal{F}} W] - P_{\text{fail}}^2 \le \frac{P_{\text{fail}}}{\alpha_0} - P_{\text{fail}}^2 < \infty.
+\end{equation}
+Dividing by $N_{\text{eval}}$ gives the conditional variance bound. The conditional mean is the same for every frozen proposal, so the tower property gives unconditional unbiasedness. Bounded contributions also ensure consistency of the sample variance. The variance identity below is conditional on the frozen proposal.
+
+\emph{(iii) Orthogonal variance cancellation}: In whitened coordinates $\mathbf{z} = \mathbf{L}_0^{-1}(\mathbf{y}-\bm{\mu}_0)$, $p_0(\mathbf{z}) = \mathcal{N}(\mathbf{0}, \mathbf{I}_d)$. Expanding the log-density ratio for component $m$ gives
+\begin{equation}
+\begin{aligned}
+  \ln\frac{p_0(\mathbf{z})}{\mathcal{N}(\mathbf{z}\mid\tilde{\bm{\mu}}_m, \tilde{\bm{\Sigma}}_m)} &= \tfrac{1}{2}\ln|\tilde{\bm{\Sigma}}_m| - \tfrac{1}{2}\mathbf{z}^\top(\mathbf{I}_d - \tilde{\bm{\Sigma}}_m^{-1})\mathbf{z} \\
+  &\quad - \tilde{\bm{\mu}}_m^\top \tilde{\bm{\Sigma}}_m^{-1}\mathbf{z} + \tfrac{1}{2}\tilde{\bm{\mu}}_m^\top \tilde{\bm{\Sigma}}_m^{-1}\tilde{\bm{\mu}}_m.
+\end{aligned}
+\end{equation}
+Whenever $\tilde{\bm{\Sigma}}_m \succeq \mathbf{I}_d$, all eigenvalues of $\mathbf{I}_d - \tilde{\bm{\Sigma}}_m^{-1}$ are non-negative, ensuring $-\frac{1}{2}\mathbf{z}^\top(\mathbf{I}_d - \tilde{\bm{\Sigma}}_m^{-1})\mathbf{z} \le 0$ for all $\mathbf{z}\in\mathbb{R}^d$. Fixing $\tilde{\mu}_{m,j}=0$ and $\tilde{\sigma}_{m,j}^2=1$ along inactive orthogonal coordinates makes their per-axis contribution identically zero.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:ce_em}}
+\begin{proof}
+Minimizing $D_{\mathrm{KL}}(q^* \| q_{\text{gmm}}(\cdot;\bm{\theta}))$ omits terms independent of $\bm{\theta}$ and yields
+\begin{equation}
+  \arg\max_{\bm{\theta}} \mathbb{E}_{q_{\text{def}}^{(t-1)}}\!\Big[\mathbb{I}_{\mathcal{F}}(\mathbf{y}) W(\mathbf{y}) \log \sum_{m=1}^{M} w_m \mathcal{N}(\mathbf{y}\mid\bm{\mu}_m,\bm{\Sigma}_m)\Big].
+\end{equation}
+Introducing normalized responsibilities $\gamma_{im} \propto w_m^{(t-1)}\mathcal{N}(\mathbf{y}_i\mid\bm{\mu}_m^{(t-1)},\bm{\Sigma}_m^{(t-1)})$, Jensen's inequality gives a tight lower bound. Omitting the responsibility entropy, which is constant in the updated parameters, leaves
+\begin{equation}
+\begin{aligned}
+  \mathcal{Q}(\bm{\theta}\mid\bm{\theta}^{(t-1)}) &= \sum_{i\in\mathcal{E}} W_i \sum_{m=1}^{M} \gamma_{im}\Big[\log w_m \\
+  &\quad + \log \mathcal{N}(\mathbf{y}_i\mid\bm{\mu}_m,\bm{\Sigma}_m)\Big].
+\end{aligned}
+\end{equation}
+For the weighted failure sample, setting $\nabla_{\bm{\mu}_m}\mathcal{Q}=\mathbf{0}$ and enforcing $\sum_m w_m = 1$ via a Lagrange multiplier yield the exact closed-form updates $\hat{\bm{\mu}}_m = \frac{\sum_{i\in\mathcal{E}} W_i\gamma_{im}\mathbf{y}_i}{\sum_{i\in\mathcal{E}} W_i\gamma_{im}}$ and $\hat{w}_m = \frac{\sum_{i\in\mathcal{E}} W_i\gamma_{im}}{\sum_{i\in\mathcal{E}} W_i}$, before projection and damping. This ideal update describes the weighted failure objective. Additional high-severity points in a sparse batch instead define a surrogate objective. Finally, expanding $\mathbb{E}_{q_{\text{def}}}[(\mathbb{I}_{\mathcal{F}} W - P_{\text{fail}})^2]$ gives $\mathrm{Var}(\hat{P}_{\text{fail}}^{\text{IS}}) = \frac{P_{\text{fail}}^2}{N_{\text{eval}}}\int \frac{(q^*)^2}{q_{\text{def}}}\,d\mathbf{y} - \frac{P_{\text{fail}}^2}{N_{\text{eval}}} = \frac{P_{\text{fail}}^2}{N_{\text{eval}}}\chi^2(q^*\|q_{\text{def}})$, where Jensen's inequality gives $D_{\mathrm{KL}}(q^*\|q_{\text{def}}) \le \ln(1+\chi^2(q^*\|q_{\text{def}}))$.
+\end{proof}
+
+\clearpage
+\onecolumn
+\section{Additional experiments and reproducibility}
+\label{app:extended}
+
+Figure~\ref{fig:exp1_pareto} shows feasible fronts. The bank also includes valid failures outside those fronts.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_exp1_pareto_front.pdf}
+\caption{Projections of the feasible fronts from the first three runs of each method ($B=180$). (a) Perception loss versus prior departure. (b) Braking-risk proxy versus perception loss. Some solutions coincide after projection.}
+\label{fig:exp1_pareto}
+\end{figure}
+
+Experiment 5 varies the defensive weight and mixture size separately over five seeds. The 6D and 10D searches vary axes $\{1,3,5,8,9,13\}$ and $\{1,2,3,5,6,8,9,10,13,15\}$ from Table~\ref{tab:odd_space}. Other coordinates stay at their prior means. We keep the 16D normalization of $f_2$ and use pools of 220 and 180 for the two GP methods, respectively. The mean HV difference between PA-SAMIS and SE-GP-MOEA was 0.0194, 0.0050 and 0.1880 at 6, 10 and 16 active dimensions, respectively. The gap was largest at 16 dimensions. Changing the active variables changes the search problem.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/fig7_exp5_sensitivity_scaling.pdf}
+\caption{Sensitivity over five seeds. (a)--(b) Mean estimator SE and mean observed maximum weight versus defensive weight. (c) SE versus mixture size. (d) Feasible HV by dimension ($B=150$). In (c)--(d), bars show one sample SD on either side of the mean. Points in (d) are offset horizontally for clarity.}
+\label{fig:exp5_scaling}
+\end{figure}
+
+\subsection{Label filtering and sensitivity of the scores}
+We excluded boxes with occlusion code 3, truncation above 0.75, depth outside $(1.5,85]$ m, width at most 18 pixels or height at most 16 pixels. After resizing we required at least $14\times12$ pixels and two retained objects per frame. The test split retained 162 of 210 traffic boxes. The primary metric uses only those 162 boxes and makes no special allowance for \texttt{DontCare} regions.
+
+In a supplementary check we kept every original match but ignored unmatched predictions overlapping a filtered traffic box at IoU $\ge0.50$. The guided-minus-random difference was $+4.93$ pp under replay and $+5.20$ pp on unused centers. On clean images the difference changed from $+0.06$ to $+2.14$ pp. Both clean-image intervals included zero. A separate FP32 rerun under the original rule gave gains of $5.41$ and $5.00$ pp for replay and unused centers, respectively.
+
+\subsection{Reproducibility}
+The archive includes per-frame counts, checkpoint hashes and per-run standard errors. Run \texttt{python check\_numbers.py .} and \texttt{python -m scripts.verify\_exp6} to check the results and paired intervals. See the README for build commands.

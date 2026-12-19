@@ -1,0 +1,30 @@
+\begin{table*}[!t]
+\centering
+\caption{Specification of the 16-Dimensional Physics-Grounded ODD Scenario Space and Assumed Logit-Space Prior $p_0(\mathbf{y})$.}
+\label{tab:odd_space}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{cllccc}
+\toprule
+Dim & Parameter & Domain & Physical Range (Unit) & Logit Prior $p_{0,k}(y_k)$ & Median / P95 \\
+\midrule
+$x_{1}$ & fog\_beta & Atmospheric & $[0,\,0.11]$ ($\text{m}^{-1}$) & $\mathcal{N}(-2.05,\,1.20^2)$ & 0.0125 / 0.0529 \\
+$x_{2}$ & fog\_airlight & Atmospheric & $[0.65,\,0.98]$ (norm) & $\mathcal{N}(0.30,\,0.90^2)$ & 0.84 / 0.932 \\
+$x_{3}$ & rain\_density & Atmospheric & $[0,\,1]$ (norm) & $\mathcal{N}(-1.95,\,1.20^2)$ & 0.125 / 0.506 \\
+$x_{4}$ & rain\_angle & Atmospheric & $[-25,\,25]$ (deg) & $\mathcal{N}(0.00,\,0.85^2)$ & 0 / 15.1 \\
+$x_{5}$ & illumination\_gamma & Atmospheric & $[0.85,\,3.2]$ (gamma) & $\mathcal{N}(-1.65,\,1.15^2)$ & 1.23 / 2.17 \\
+$x_{6}$ & glare\_u & Optical & $[0.15,\,0.85]$ (norm) & $\mathcal{N}(0.00,\,1.00^2)$ & 0.5 / 0.737 \\
+$x_{7}$ & glare\_v & Optical & $[0.15,\,0.65]$ (norm) & $\mathcal{N}(0.00,\,0.90^2)$ & 0.4 / 0.557 \\
+$x_{8}$ & glare\_intensity & Optical & $[0,\,1]$ (norm) & $\mathcal{N}(-1.90,\,1.20^2)$ & 0.13 / 0.518 \\
+$x_{9}$ & blur\_length & Optical & $[0,\,22]$ (px) & $\mathcal{N}(-2.00,\,1.15^2)$ & 2.62 / 10.4 \\
+$x_{10}$ & sensor\_noise\_sigma & Optical & $[0,\,0.085]$ (std) & $\mathcal{N}(-2.05,\,1.10^2)$ & 0.00969 / 0.0374 \\
+$x_{11}$ & occ\_u\_offset & Occlusion & $[-0.25,\,0.25]$ (norm) & $\mathcal{N}(0.00,\,0.95^2)$ & 0 / 0.163 \\
+$x_{12}$ & occ\_v\_offset & Occlusion & $[-0.15,\,0.15]$ (norm) & $\mathcal{N}(0.00,\,0.90^2)$ & 0 / 0.0944 \\
+$x_{13}$ & occ\_coverage & Occlusion & $[0,\,0.6]$ (ratio) & $\mathcal{N}(-1.85,\,1.15^2)$ & 0.0815 / 0.306 \\
+$x_{14}$ & contrast\_shift & Occlusion & $[0.48,\,1.25]$ (gain) & $\mathcal{N}(0.45,\,0.90^2)$ & 0.95 / 1.15 \\
+$x_{15}$ & ego\_speed\_mps & Kinematics & $[8,\,30]$ (m/s) & $\mathcal{N}(-0.45,\,0.90^2)$ & 16.6 / 24.2 \\
+$x_{16}$ & target\_decel\_mps2 & Kinematics & $[0,\,7.5]$ ($\text{m/s}^2$) & $\mathcal{N}(-1.25,\,1.05^2)$ & 1.67 / 4.63 \\
+\bottomrule
+\end{tabular}
+\\[2pt]{\scriptsize Prior correlations in logit space: $\rho(\beta, c_{\text{shift}})=-0.35$, $\rho(R_d, k_b)=+0.25$, $\rho(\gamma_{\text{dark}}, \sigma_n)=+0.30$.}
+\end{table*}

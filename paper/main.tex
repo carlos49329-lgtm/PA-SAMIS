@@ -1,0 +1,135 @@
+% ==============================================================================
+% PA-SAMIS: IEEE Transactions Style English Manuscript with Merged ZJU Cover
+% Compile with: xelatex -> bibtex -> xelatex -> xelatex (via paper/build.ps1)
+% ==============================================================================
+\documentclass[10pt,twocolumn,a4paper]{article}
+
+% Typography & IEEE-style geometry
+\usepackage[a4paper,top=19mm,bottom=21mm,left=16mm,right=16mm,columnsep=6mm]{geometry}
+\usepackage{fontspec}
+\IfFontExistsTF{Liberation Serif}{\setmainfont{Liberation Serif}}{\setmainfont{Times New Roman}}
+\raggedbottom
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{5pt}
+\setlength{\belowcaptionskip}{3pt}
+\usepackage{microtype}
+
+% Math, Theorems & Algorithms
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{bm}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+
+% Graphics, Tables & Official Cover Merge
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{pdfpages}
+\usepackage[caption=false,font=footnotesize]{subfig}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{cite}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\hypersetup{pdftitle={PA-SAMIS for Multi-Objective Stress Testing of Road Object Detectors},
+  pdfauthor={Jinjie An},pdfsubject={Intelligent Transportation Optimization Algorithms}}
+
+% Clean IEEE-style section formatting
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\titleformat{\section}{\normalfont\normalsize\bfseries}{\thesection.}{0.6em}{\MakeUppercase}
+\titleformat{\subsection}{\normalfont\small\bfseries\itshape}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt plus 2pt minus 1pt}{3pt}
+
+% Better float packing in two-column layout (prevents orphaned figures/bibliography splits)
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.78}
+\renewcommand{\dblfloatpagefraction}{0.78}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+% Header & Footer (body pages start at 1 after official ZJU cover)
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\scriptsize\itshape PA-SAMIS for Multi-Objective Stress Testing of Road Object Detectors}
+\fancyhead[R]{\scriptsize\itshape Intelligent Transportation Optimization Algorithms (ZJU)}
+\fancyfoot[C]{\scriptsize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+\raggedbottom
+
+% ==============================================================================
+% Page 1: Official Course Cover Page (merged seamlessly from CoverPage.docx -> cover.pdf)
+% ==============================================================================
+\IfFileExists{cover/cover.pdf}{%
+  \includepdf[pages=1,pagecommand={\thispagestyle{empty}}]{cover/cover.pdf}%
+}{\PackageError{course}{Missing cover/cover.pdf}{Generate the course cover before building.}}
+\setcounter{page}{1}
+
+% ==============================================================================
+% Title Block & Abstract
+% ==============================================================================
+\twocolumn[
+\begin{@twocolumnfalse}
+\begin{center}
+  {\LARGE\bfseries PA-SAMIS for Multi-Objective Stress Testing\\[2pt]of Road Object Detectors\par}
+  \vspace{8pt}
+  {\normalsize Jinjie An\textsuperscript{1} \quad\quad Instructor: Hongsheng Qi\textsuperscript{1}\par}
+  \vspace{3pt}
+  {\footnotesize\itshape \textsuperscript{1}College of Civil Engineering and Architecture, Zhejiang University, Hangzhou 310058, China\par}
+  {\footnotesize Code Repository: \url{https://gitee.com/fufu_carlos/jiao-tong-suan-fa}\par}
+\end{center}
+\vspace{6pt}
+
+\begin{quote}
+\small
+\noindent\textbf{\textit{Abstract}---}
+Obscuring an entire road image can trigger missed detections while revealing little about which visible objects a detector fails to localize. We study how to find useful failures within a fixed simulation budget. PA-SAMIS searches 16 variables governing image degradation and longitudinal motion. It balances perception loss, departure from an assumed distribution, and a braking-risk proxy under visibility and occlusion constraints. On three fixed KITTI frames, the method achieved a mean feasible hypervolume of 3.3685 over ten runs of 180 evaluations each. The strongest baseline achieved 3.2343. Removing the constraints reduced the proportion of evaluations yielding valid failures from 74.3\% to 30.6\% in a five-run ablation, even though hypervolume changed little. We then used the discovered perturbations to fine-tune a detector. We compared guided and random augmentation on 35 frames excluded from training and checkpoint selection. Relative to random augmentation, guided training raised class-agnostic localization F1 from 50.19\% to 55.38\% under replay stress and from 42.61\% to 47.54\% using previously unused perturbation centers. Clean-image F1 differed by 0.06 percentage points. A separate importance-sampling study found more failure events per draw, although estimates varied substantially across runs. These results support constrained search as a way to select training examples within the modeled perturbation family.
+
+\vspace{4pt}
+\noindent\textbf{\textit{Index Terms}---}Autonomous driving perception, safety-critical scenario search, constrained multi-objective optimization, high-dimensional Gaussian process, defensive importance sampling, SOTIF.
+\end{quote}
+\vspace{8pt}
+\end{@twocolumnfalse}
+]
+
+% ==============================================================================
+% Main Sections
+% ==============================================================================
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_problem_formulation}
+\input{sections/04_methodology}
+\input{sections/05_experiments}
+\input{sections/06_discussion}
+\input{sections/07_conclusion}
+
+% ==============================================================================
+% References
+% ==============================================================================
+\clearpage
+\begingroup
+\footnotesize
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\endgroup
+\clearpage
+
+% ==============================================================================
+% Appendix: Full Proofs, Extended Results & Reproducibility Protocol
+% ==============================================================================
+\appendix
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\input{sections/08_appendix}
+
+\end{document}

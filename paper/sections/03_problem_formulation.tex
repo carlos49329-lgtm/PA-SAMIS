@@ -1,0 +1,87 @@
+\section{Model and objectives}
+\label{sec:formulation}
+
+\subsection{Scenario variables and image formation}
+Let $I_{\text{clean}} \in [0,1]^{H\times W\times 3}$ denote a real forward-facing KITTI driving frame~\cite{geiger2012kitti} paired with a depth map $D(u,v)$. We align predicted disparity from Depth-Anything-V2-Small~\cite{yang2024depthanythingv2} to inverse annotated target depths by an affine fit with clipped coefficients. If fewer than two observations are available or the standard deviation of within-box median disparities is at most 0.05, the pipeline instead uses $3.5/(0.048+0.952\,d_{\rm norm})$, where $d_{\rm norm}$ is normalized disparity. We clip depths to $[2.5,80]$ m. Calibration uses ground-truth annotations offline. Each frame carries annotated ground-truth traffic objects $\{(b_i, c_i, d_i)\}_{i=1}^{N_{\text{gt}}}$ covering vehicles ($c_i=0$), pedestrians ($c_i=1$), and cyclists ($c_i=2$). Each physical scenario vector $\mathbf{x} \in \mathcal{X} = \prod_{k=1}^{16}[l_k, u_k]$ spans four operational groups specified in Table~\ref{tab:odd_space}: atmospheric physics (5D), camera optics and CMOS noise (5D), depth-ordered occlusion and contrast (4D), and ego-target longitudinal kinematics (2D).
+
+Given $\mathbf{x}$, the vectorized GPU simulator $\mathcal{R}(I_{\text{clean}}, D; \mathbf{x})$ applies a deterministic sequence of physically grounded operators:
+\begin{enumerate}
+  \item \emph{Z-buffer depth-ordered occlusion}: For the primary safety-weighted corridor target at depth $d_{\text{tar}}$, a dark textured foreground obstacle is placed at $d_{\text{occ}} = \max(1.5, 0.78\,d_{\text{tar}})$ with lateral/vertical offsets $(x_{11}, x_{12})$ and target area coverage $x_{13}$. Pixels where $D(u,v)< d_{\text{occ}}$ remain unoccluded, yielding realized target occlusion ratio $\rho_{\text{occ}}(\mathbf{x}) \in [0, 1]$.
+  \item \emph{Koschmieder atmospheric scattering}~\cite{koschmieder1924theorie,sakaridis2018semantic}: Fog extinction $\beta = x_1$ and ambient airlight $A = x_2$ attenuate scene radiance exponentially with metric depth:
+  \begin{equation}
+    I_{\text{fog}}(u,v) = I_{\text{occ}}(u,v)\, e^{-\beta D(u,v)} + A\big(1 - e^{-\beta D(u,v)}\big).
+    \label{eq:koschmieder}
+  \end{equation}
+  \item \emph{Wind-driven precipitation and exposure}: Rain streaks parameterized by density $R_d = x_3$ and slant angle $\theta_r = x_4$ are blended with a depth-weighted wet veil, followed by nonlinear low-light exposure compression $I^\gamma$ ($\gamma = x_5$) and veiling contrast gain $c_s = x_{14}$.
+  \item \emph{Optical glare, motion blur, and CMOS noise}: A two-scale glare point spread function (bright core, wide halo, and radial starburst) centered at $(x_6, x_7)$ with intensity $x_8$ is added, convolved with a directional motion-blur kernel of pixel length $k_b = x_9$, and corrupted by signal-dependent Gaussian noise of scale $\sigma_n = x_{10}$.
+\end{enumerate}
+
+To limit the incentive to obscure the scene, we define a visibility proxy motivated by SOTIF~\cite{iso21448}. We compute it from image similarity and edge retention as follows.
+\begin{equation}
+  \text{Vis}(I_0, I_{\text{deg}}) = 0.60\,\text{SSIM}(I_0, I_{\text{deg}}) + 0.40\,\text{EdgeRet}(I_0, I_{\text{deg}}),
+  \label{eq:sotif_vis}
+\end{equation}
+where $I_0 = I_{\text{clean}}$, $\text{SSIM}$ uses $7\times 7$ averaging windows on downsampled grayscale images in the GPU search, and $\text{EdgeRet}$ averages the normalized Sobel gradient cosine correlation and mean gradient-magnitude retention ratio.
+
+\IfFileExists{tables/tab0_odd_space.tex}{\input{tables/tab0_odd_space.tex}}{}
+
+\subsection{Assumed prior in logit space}
+To avoid computing normalizing constants for truncated multivariate Gaussian densities, we use unconstrained latent coordinates $\mathbf{y} \in \mathbb{R}^d$ ($d=16$) mapped bijectively onto $\text{int}(\mathcal{X})$ via the smooth coordinate-wise diffeomorphism:
+\begin{equation}
+  x_k = \psi_k(y_k) = l_k + (u_k - l_k)\,\sigma(y_k), \quad \sigma(y_k) = \frac{1}{1 + e^{-y_k}}.
+  \label{eq:logit_bijection}
+\end{equation}
+We specify $p_0(\mathbf{y})=\mathcal{N}(\bm{\mu}_0,\bm{\Sigma}_0)$ using the marginal parameters in Table~\ref{tab:odd_space}. The three nonzero pairwise correlations couple fog and contrast ($-0.35$), rain and blur ($0.25$), and gamma and noise ($0.30$). These choices encode plausible co-occurrences. We did not fit them to measured traffic or weather frequencies. For bounded multi-objective search, optimizers act on $\mathbf{u} \in [0,1]^d$ linearly scaled onto the compact box $\mathcal{Y} = \prod_{k=1}^d [y_{k,\min}, y_{k,\max}]$ with $y_{k,\min}=\max(-6, \mu_{0,k}-3.5\sigma_{0,k})$ and $y_{k,\max}=\min(6, \mu_{0,k}+3.5\sigma_{0,k})$, while Stage 2 operates over the full unconstrained support $\mathbb{R}^d$.
+
+\subsection{Objectives, constraints and failure probability}
+For each ground-truth object $i$ in a frame, we assign a normalized ego-corridor safety importance weight
+\begin{equation}
+  w_i \propto \exp\!\left(-\frac{(c_{x,i} - 0.5)^2}{2 \cdot 0.24^2}\right) \cdot \frac{10}{\text{clip}(d_i, 3, 80)} \cdot \gamma_{\text{VRU}}(c_i),
+  \label{eq:safety_weights}
+\end{equation}
+where $c_{x,i} \in [0,1]$ is the normalized horizontal center, $d_i$ is metric depth, and $\gamma_{\text{VRU}}=1.35$ for pedestrians/cyclists ($1.0$ for vehicles). Detector predictions above confidence $0.20$ are matched to ground truth via Hungarian linear assignment (IoU gate $0.25$, class-consistent scoring). Each matched target with $\text{IoU}_i \ge 0.30$ receives continuous perception quality $q_i = \text{IoU}_i^{0.60}\text{Conf}_i^{0.40}$ (with $0.7\times$ confidence penalty on class confusion); missed targets have $q_i = 0$ and error $e_i = 1 - q_i$. Combining weighted object error with an ego-corridor phantom false-positive penalty ($\text{FP}_{\text{pen}} = 0.08\min(N_{\text{fp}}^{\text{corr}},4)/4$ for unmatched predictions of confidence $\ge 0.35$ inside $c_x \in [0.25, 0.75]$) defines Safety-Weighted Perception Failure:
+\begin{equation}
+  \text{SWPF}(\mathbf{y}) = \text{clip}\!\left(\sum_{i=1}^{N_{\text{gt}}} w_i e_i + \text{FP}_{\text{pen}},\; 0,\; 1\right).
+  \label{eq:swpf}
+\end{equation}
+
+To connect perception degradation to longitudinal braking safety, each target's perception error induces a confirmation delay $\Delta\tau_i = 1.75\,e_i^{1.35}\,\text{s}$ added to nominal actuation latency $\tau_{\text{base}} = 0.25\,\text{s}$. Under ego speed $v_{\text{ego}}=x_{15}$, lead braking $a_{\text{lead}}=x_{16}$, and wet-road friction limit $a_{\max}(R_d) = 8.0(1 - 0.25 R_d)\,\text{m/s}^2$, the remaining stopping distance is $d_{\text{rem},i} = \max(1.5,\, d_i - v_{\text{ego}}\Delta\tau_i - 0.35 a_{\text{lead}}(\tau_{\text{base}}+\Delta\tau_i)^2)$, giving deceleration-rate-to-avoid-crash ratio $r_i = v_{\text{ego}}^2 / (2 d_{\text{rem},i} a_{\max}(R_d))$ and per-object braking risk $R_i = \sigma(2.2(r_i - 1.15))(0.20 + 0.80 e_i)$. Perception-Induced Collision Risk aggregates mean and worst-case exposure:
+\begin{equation}
+  \text{PICR}(\mathbf{y}) = \text{clip}\!\left(0.55\sum_{i=1}^{N_{\text{gt}}} w_i R_i + 0.45 \max_i R_i,\; 0,\; 1\right).
+  \label{eq:picr}
+\end{equation}
+
+For each scenario $\mathbf{y}$, we average SWPF, PICR, visibility and realized occlusion over three fixed KITTI frames before applying any event thresholds. Let $s(\mathbf{y})$, $r(\mathbf{y})$, $\bar{v}(\mathbf{y})$, and $\bar{\rho}(\mathbf{y})$ denote these ensemble means. We formulate stress-scenario discovery as the constrained multi-objective minimization problem (CMOP):
+\begin{equation}
+\begin{aligned}
+  \min_{\mathbf{y} \in \mathcal{Y}} \quad & \mathbf{F}(\mathbf{y}) = \big[-s(\mathbf{y}),\; f_{\text{nll}}(\mathbf{y}),\; -r(\mathbf{y})\big]^\top \\
+  \text{s.t.} \quad & g_1(\mathbf{y}) = \tau_{\text{vis}} - \bar{v}(\mathbf{y}) \le 0, \quad (\tau_{\text{vis}} = 0.45), \\
+                    & g_2(\mathbf{y}) = \bar{\rho}(\mathbf{y}) - \rho_{\max} \le 0, \quad (\rho_{\max} = 0.50),
+\end{aligned}
+\label{eq:cmop}
+\end{equation}
+where $f_{\text{nll}}(\mathbf{y}) = \frac{1}{2d}(\mathbf{y}-\bm{\mu}_0)^\top \bm{\Sigma}_0^{-1}(\mathbf{y}-\bm{\mu}_0)$ is strictly monotone with $-\log p_0(\mathbf{y})$ and analytically cheap to evaluate. A scenario constitutes a valid failure in this study when feasible ($g_1 \le 0, g_2 \le 0$) and either $s(\mathbf{y}) \ge 0.75$ or jointly $s(\mathbf{y}) \ge 0.68 \wedge r(\mathbf{y}) \ge 0.81$:
+\begin{equation}
+\begin{aligned}
+  \mathbb{I}_{\mathcal{F}}(\mathbf{y}) = \mathbb{I}\Big[&g_1 \le 0 \wedge g_2 \le 0 \\
+  &\wedge \big((s \ge 0.68 \wedge r \ge 0.81) \vee s \ge 0.75\big)\Big].
+\end{aligned}
+  \label{eq:failure_ind}
+\end{equation}
+The visibility and occlusion cutoffs screen out heavily obscured images. The remaining thresholds flag either severe perception loss or a joint perception and braking event. All five cutoffs are simulator settings chosen for this study. Under the assumed prior $p_0$, the joint probability of feasibility and failure is
+\begin{equation}
+  P_{\text{fail}} = \mathbb{E}_{\mathbf{y} \sim p_0}\big[\mathbb{I}_{\mathcal{F}}(\mathbf{y})\big] = \int_{\mathbb{R}^d} \mathbb{I}_{\mathcal{F}}(\mathbf{y})\, p_0(\mathbf{y})\, d\mathbf{y}.
+  \label{eq:pfail}
+\end{equation}
+
+\subsection{Surrogate optima and kernel scaling}
+\begin{theorem}[Conditional Pareto existence]
+\label{thm:existence}
+Consider a surrogate problem with nonempty compact feasible set $\Omega$ and continuous objectives $\widetilde{\mathbf F}:\Omega\rightarrow\mathbb{R}^3$. For every strictly positive weight vector, the weighted sum attains its minimum on $\Omega$, and every minimizer is Pareto optimal for this surrogate.
+\end{theorem}
+
+\begin{proposition}[High-Dimensional Mat\'ern-5/2 ARD Kernel Scaling]
+\label{prop:matern}
+For two independent uniform designs $\mathbf u,\mathbf u'\in[0,1]^d$, $\mathbb E\|\mathbf u-\mathbf u'\|^2=d/6$. For lengthscales bounded above and away from zero, the SE covariance between these two points and its derivative with respect to a fixed log-lengthscale decrease exponentially with high probability. With independent lengthscales $\log\ell_k\sim \mathcal N(\mu_\ell+\tfrac12\log d,\sigma_\ell^2)$, independent of the designs, the scaled distance $r$ is $\Theta_p(1)$. For a fixed coordinate, the Mat\'ern-5/2 kernel derivative is then $\Theta_p(1/d)$~\cite{hvarfner2024vanilla,xu2025standardgp}.
+\end{proposition}
+\noindent Complete proofs of Theorem~\ref{thm:existence} and Proposition~\ref{prop:matern} are provided in Appendix~\ref{app:proofs}.

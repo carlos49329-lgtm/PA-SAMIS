@@ -1,0 +1,21 @@
+\section{Discussion}
+\label{sec:discussion}
+\subsection{What makes a search result useful?}
+Hypervolume rewards a good set of trade-offs. For training data selection, an additional question is how often a simulation produces a usable example. The constraint ablation illustrates this difference. At the same budget, the full search yielded about 134 valid failures per 180 evaluations, compared with about 55 without constraints. The latter still found enough feasible points for a competitive hypervolume. Reporting both outcomes helps distinguish the quality of the front from the yield of the search.
+
+\subsection{Why speed matters to the traffic model}
+A missed object can matter more at higher speed even if the image is unchanged. With a complete miss, the modeled perception delay is 1.75 seconds. Raising speed from 10 to 20 m/s adds 17.5 m to the distance traveled during that delay. Speed does not enter image rendering, so its estimated total effect on SWPF is zero for all three detectors. Its total effect on PICR is 0.242 for YOLO11m, 0.254 for RT-DETR-L and 0.087 for Faster R-CNN. The ego travel term covers the extra delay only. The lead-braking term also includes the base latency. The coefficient 0.35 and the 1.75-second delay scale are modeling assumptions.
+
+\subsection{How to read the three failure measures}
+Three measures describe the same event under different sampling rules.
+\begin{itemize}
+\item \emph{Search yield.} The optimizer found a valid failure in 71.7\% of its evaluations.
+\item \emph{Sampling yield.} The 36.5\% hit rate is the fraction of frozen proposal draws that satisfy the rule. Each hit contributes a failure for analysis.
+\item \emph{Modeled probability.} Weighting those indicators by the likelihood ratio gives an average estimate of 1.88\% on the search frames. This answers how often the specified prior generates a feasible failure on that image set.
+\end{itemize}
+\subsection{Scope of the evidence}
+Each failure probability refers to a particular three-frame set under the assumed prior. The image set changes between Experiments 2 and 6, so their absolute probability levels cannot measure the impact of fine-tuning. The indicator represents a simulated perception and braking event, and the visibility rule is an image proxy. Neither has been calibrated to observed road crashes or human judgments.
+
+The intervals condition on one checkpoint per regime. The clean-image interval allows gains and losses of almost four percentage points, so it cannot establish equivalence. Scores also depend on which object annotations we retain (Appendix~\ref{app:extended}). Unused centers test transfer within one family of simulated perturbations.
+
+The search can support offline test design. An engineer can inspect a failure cluster, replay it on additional frames and add recurring misses to a regression test set. Before using this workflow on a new route, we would repeat training with several seeds and test on disjoint road segments recorded in fog or rain. The current test set contains too few pedestrians and cyclists to support separate performance claims for these groups.

@@ -1,0 +1,42 @@
+# Python / Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+
+# Large cached datasets, model weights, and depth maps (regenerated via scripts)
+data/kitti_subset/images/
+data/kitti_subset/depth/
+data/cache/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.bin
+*.safetensors
+*.tgz
+*.zip
+
+# LaTeX build intermediates (keep final compiled PDF and source .tex)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.toc
+paper/*.lof
+paper/*.lot
+paper/*.nav
+paper/*.snm
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

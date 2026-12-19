@@ -1,0 +1,18 @@
+\begin{table*}[!t]
+\centering
+\caption{Detector evaluation on 35 held-out KITTI images (\texttt{0115}--\texttt{0149}).}
+\label{tab:exp6_hardening}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccccc}
+\toprule
+Training Regime & Clean F1 (\%) & Replay F1 (\%) & Replay TP/FP/FN & Unused F1 (\%) & Replay SWPF $\downarrow$ & $\hat{P}_{\text{fail}} \pm$ SE (\%) & Risk $\Delta$ \\
+\midrule
+Pretrained YOLO11m & 69.09 & 37.00 & 42 / 23 / 120 & 26.34 & 0.825 & 21.53 $\pm$ 1.30 & --- \\
+Single-axis augmentation & 78.46 & 38.55 & 48 / 39 / 114 & 32.71 & 0.763 & 26.78 $\pm$ 1.55 & +24.4\% \\
+Random augmentation & 78.79 & 50.19 & 67 / 38 / 95 & 42.61 & 0.665 & 17.62 $\pm$ 1.49 & -18.2\% \\
+\textbf{Guided augmentation (Ours)} & \textbf{78.85} & \textbf{55.38} & 72 / 26 / 90 & \textbf{47.54} & \textbf{0.626} & \textbf{12.44 $\pm$ 1.51} & \textbf{-42.2\%} \\
+\bottomrule
+\end{tabular}
+\\[2pt]{\scriptsize Class-agnostic micro F1 at IoU $\ge 0.50$ and confidence $\ge 0.20$ on 162 boxes. Unused F1 pools three rounds on the same images. Probability estimates for frames 0126, 0120 and 0119 give the three-run mean $\pm$ one pooled SE. Relative changes use the pretrained model as baseline.}
+\end{table*}

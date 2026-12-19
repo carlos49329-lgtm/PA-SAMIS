@@ -1,0 +1,34 @@
+\section{Introduction}
+\label{sec:intro}
+
+A detector misses a distant car on a clear street. It also misses a nearby car on a wet road at highway speed. The two misses count equally in recall, but the second can leave far less distance for braking. A useful stress test should distinguish these cases and avoid trivial failures caused by blacking out the camera. We use the safety of the intended functionality (SOTIF) framework in ISO 21448~\cite{iso21448} to motivate the study of perception limitations. The visibility score and thresholds in this paper are our own modeling choices.
+
+Scenario search and perception benchmarks address different parts of this problem. Scenario-based search and adversarial testing methods optimize traffic trajectories using genetic algorithms~\cite{zhao2023genetic}, Bayesian optimization~\cite{huang2025bayesian}, dense reinforcement learning~\cite{feng2023dense,feng2021intelligent}, retrieval-augmented or language-guided generators~\cite{zhang2024chatscene,ding2024realgen}, and black-box validation frameworks~\cite{corso2021survey}. Traffic planners can optimize gap selection using vehicle states~\cite{qi2021mixed}, while error models can probe how perception errors affect a planner~\cite{hanselmann2025emperror}. In parallel, perception robustness benchmarks~\cite{kong2023robo3d,xie2025robobev,sakaridis2018semantic} apply discrete, single-axis image or point-cloud corruptions at predetermined severity tiers. Static sweeps neither search coupled multi-factor failure boundaries under tight simulation budgets nor connect discovered failure distributions back to risk quantification and targeted model hardening.
+
+We organize the study around three questions.
+\begin{enumerate}
+  \item \emph{Defining a useful failure}. We combine optical degradation, occlusion and vehicle motion with depth-dependent rendering~\cite{koschmieder1924theorie,yang2024depthanythingv2}. We constrain visibility and occlusion so that blank images contribute little to the search.
+  \item \emph{Search under a limited budget}. Confidence thresholds and, where applicable, non-maximum suppression in object detectors~\cite{jocher2024yolo11,zhao2024rtdetr,ren2017fasterrcnn} can introduce abrupt changes in the objectives. We compare evolutionary search~\cite{deb2002nsga2,zhang2007moead} with surrogate-assisted methods and study how kernel choice and lengthscale affect search at 180 evaluations per run~\cite{hvarfner2024vanilla,xu2025standardgp}.
+  \item \emph{Use of failure samples}. The search deliberately oversamples severe cases. Estimating failure probability under a specified prior requires a separate sampling protocol~\cite{owen2000safe,papaioannou2019improved}. We also test whether training on the discovered cases improves localization on held-out frames.
+\end{enumerate}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig0_workflow.pdf}
+\caption{The 16D search retains 60 valid failures per run. Gray dots and red circles project failures and centers onto the first two principal components. The sampler and the training pipeline use the same centers independently.}
+\label{fig:workflow}
+\end{figure*}
+
+We propose \textbf{PA-SAMIS} (\emph{Perception-Aware Surrogate-Assisted Multi-Objective Optimization and Importance Sampling}). Figure~\ref{fig:workflow} shows how we reuse the search results. Figure~\ref{fig:gallery} illustrates two failure cases. Our study makes three contributions.
+\begin{itemize}
+  \item We combine a KITTI-based simulator~\cite{geiger2012kitti} with a constrained search that balances safety-weighted perception failure (SWPF), departure from an assumed prior and a braking-risk proxy (PICR). Gaussian processes model the two detector-dependent objectives. We evaluate prior departure analytically.
+  \item We score candidates individually by constrained expected hypervolume improvement~\cite{daulton2020differentiable} and assemble batches greedily with spatial repulsion. A common scoring rule lets us measure how often a search yields useful failures as well as how far its best points advance the front.
+  \item We reuse failure clusters to guide augmentation and, separately, to initialize an importance sampler. We compare localization against random and single-axis augmentation, and examine the sampling variability across ten runs.
+\end{itemize}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_failure_gallery.pdf}
+\caption{KITTI frame \texttt{0088}. (a) Clean image and (b) estimated depth. (c)--(d) Stress cases for two detectors. Green boxes mark annotations and red boxes with confidence scores mark predictions. Fog density $\beta$ and single-frame visibility refer to the CPU renderings. The GPU search uses mean visibility over three frames.}
+\label{fig:gallery}
+\end{figure*}

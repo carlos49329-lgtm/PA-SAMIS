@@ -1,0 +1,166 @@
+# 16-Dimensional Physical & Operational Design Domain (ODD) Scenario Configuration
+# Smooth logit bijection: x_k = low_k + (high_k - low_k) * sigmoid(y_k), y ~ N(mu_y, Sigma_y)
+
+dimensions:
+  # Group 1: Atmospheric & Weather Physics (5D)
+  - name: fog_beta
+    group: atmospheric
+    unit: "m^-1"
+    low: 0.0
+    high: 0.11
+    prior_mu_y: -2.05
+    prior_std_y: 1.20
+    description: "Koschmieder atmospheric extinction coefficient"
+
+  - name: fog_airlight
+    group: atmospheric
+    unit: "norm"
+    low: 0.65
+    high: 0.98
+    prior_mu_y: 0.30
+    prior_std_y: 0.90
+    description: "Ambient atmospheric scattering airlight"
+
+  - name: rain_density
+    group: atmospheric
+    unit: "norm"
+    low: 0.0
+    high: 1.0
+    prior_mu_y: -1.95
+    prior_std_y: 1.20
+    description: "Physical rain streak precipitation density"
+
+  - name: rain_angle
+    group: atmospheric
+    unit: "deg"
+    low: -25.0
+    high: 25.0
+    prior_mu_y: 0.0
+    prior_std_y: 0.85
+    description: "Wind-driven rain streak slant angle"
+
+  - name: illumination_gamma
+    group: atmospheric
+    unit: "gamma"
+    low: 0.85
+    high: 3.20
+    prior_mu_y: -1.65
+    prior_std_y: 1.15
+    description: "Low-light / dusk / tunnel exposure gamma exponent"
+
+  # Group 2: Optical & Camera Sensor Degradation (5D)
+  - name: glare_u
+    group: optical
+    unit: "norm_x"
+    low: 0.15
+    high: 0.85
+    prior_mu_y: 0.0
+    prior_std_y: 1.00
+    description: "Horizontal normalized position of glare source"
+
+  - name: glare_v
+    group: optical
+    unit: "norm_y"
+    low: 0.15
+    high: 0.65
+    prior_mu_y: 0.0
+    prior_std_y: 0.90
+    description: "Vertical normalized position of glare source"
+
+  - name: glare_intensity
+    group: optical
+    unit: "norm"
+    low: 0.0
+    high: 1.0
+    prior_mu_y: -1.90
+    prior_std_y: 1.20
+    description: "Optical lens flare / bloom PSF intensity"
+
+  - name: blur_length
+    group: optical
+    unit: "px"
+    low: 0.0
+    high: 22.0
+    prior_mu_y: -2.00
+    prior_std_y: 1.15
+    description: "Directional camera motion blur kernel length"
+
+  - name: sensor_noise_sigma
+    group: optical
+    unit: "std"
+    low: 0.0
+    high: 0.085
+    prior_mu_y: -2.05
+    prior_std_y: 1.10
+    description: "Heteroscedastic Poisson-Gaussian sensor readout noise"
+
+  # Group 3: Depth-Ordered Geometric Occlusion & Contrast (4D)
+  - name: occ_u_offset
+    group: occlusion
+    unit: "norm_dx"
+    low: -0.25
+    high: 0.25
+    prior_mu_y: 0.0
+    prior_std_y: 0.95
+    description: "Lateral offset of depth-ordered foreground occluder"
+
+  - name: occ_v_offset
+    group: occlusion
+    unit: "norm_dy"
+    low: -0.15
+    high: 0.15
+    prior_mu_y: 0.0
+    prior_std_y: 0.90
+    description: "Vertical offset of depth-ordered foreground occluder"
+
+  - name: occ_coverage
+    group: occlusion
+    unit: "ratio"
+    low: 0.0
+    high: 0.60
+    prior_mu_y: -1.85
+    prior_std_y: 1.15
+    description: "Fractional area of critical target occluded by foreground obstacle"
+
+  - name: contrast_shift
+    group: occlusion
+    unit: "gain"
+    low: 0.48
+    high: 1.25
+    prior_mu_y: 0.45
+    prior_std_y: 0.90
+    description: "Atmospheric veiling / windshield contrast compression gain"
+
+  # Group 4: Ego Kinematics & Closed-Loop Safety Coupling (2D)
+  - name: ego_speed_mps
+    group: kinematics
+    unit: "m/s"
+    low: 8.0
+    high: 30.0
+    prior_mu_y: -0.45
+    prior_std_y: 0.90
+    description: "Ego cruising speed prior to target encounter"
+
+  - name: target_decel_mps2
+    group: kinematics
+    unit: "m/s^2"
+    low: 0.0
+    high: 7.5
+    prior_mu_y: -1.25
+    prior_std_y: 1.05
+    description: "Critical target sudden braking / cut-in deceleration intensity"
+
+prior_correlations:
+  - [fog_beta, contrast_shift, -0.35]
+  - [rain_density, blur_length, 0.25]
+  - [illumination_gamma, sensor_noise_sigma, 0.30]
+
+sotif_constraints:
+  min_visibility_score: 0.45
+  max_occ_coverage: 0.50
+
+failure_event:
+  swpf_threshold: 0.68
+  picr_threshold: 0.81
+  mode: "joint"
+  severe_swpf_threshold: 0.75

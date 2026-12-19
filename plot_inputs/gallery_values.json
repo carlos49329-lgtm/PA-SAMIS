@@ -1,0 +1,27 @@
+{
+  "frame_id": "kitti_0088",
+  "cpu_seed": 2026,
+  "depth_m": {
+    "min": 4.68359375,
+    "max": 34.125,
+    "cmap": "turbo",
+    "vmin": 3,
+    "vmax": 65
+  },
+  "c": {
+    "architecture": "YOLO11m (CNN)",
+    "noise_seed_offset": 11,
+    "fog_beta": 0.0631500733133247,
+    "glare_intensity": 0.18848191927072722,
+    "realized_occ": 0.05612076446413994,
+    "visibility_score": 0.49968724250793456
+  },
+  "d": {
+    "architecture": "RT-DETR-L (Transformer)",
+    "noise_seed_offset": 19,
+    "fog_beta": 0.06888798126457342,
+    "glare_intensity": 0.27889210163320727,
+    "realized_occ": 0.07284907251596451,
+    "visibility_score": 0.5030101478099822
+  }
+}
